@@ -13,13 +13,42 @@ library(ggplot2)  # Plots revenue, margins, and common-size trends
 
 # 2. DEFINE GLOBAL VARIABLES ---------------------------------------------------
 # SEC requires a descriptive User-Agent (Name + Email) to allow API access
-sec_user_agent <- "PersonalResearchPractice student_analyst@example.com"
+sec_user_agent <- "PersonalResearchPractice lesterpwang@gmail.com"
 
-# 10-digit Central Index Key (CIK) for Apple Inc. (AAPL)
-# Examples: Apple = "0000320193", Microsoft = "0000789019", Alphabet = "0001652044"
-target_cik <- "0000320193"
+# Stock ticker symptol to analyze (e.g., "FIG", "AAPL", "MSFT")
+target_ticker <- "FIG"
 
 # 3. DEFINE FUNCTIONS ----------------------------------------------------------
+#' Look Up a 10-Digit Padded SEC CIK from a Stock Ticker
+#'
+#' @param ticker Stock ticker symbol (e.g., "AAPL", "MSFT", "GOOGL").
+#' @param user_agent Your SEC User-Agent string ("Name Email").
+#' @return A 10-character CIK string padded with leading zeros.
+get_cik_from_ticker <- function(ticker, user_agent) {
+  # Download the SEC's master ticker-to-CIK JSON file
+  response <- request("https://sec.gov") |>
+    req_headers(`User-Agent` = user_agent) |>
+    req_perform()
+  
+  # Parse the JSON into a list and bind into a clean data frame
+  tickers_df <- response |>
+    resp_body_string() |>
+    fromJSON() |>
+    bind_rows()
+  
+  # Find the row matching the requested ticker (case-insensitive)
+  matched_row <- tickers_df |>
+    filter(ticker == toupper(!!ticker))
+  
+  if (nrow(matched_row) == 0) {
+    stop(paste("Ticker not found in SEC database:", ticker))
+  }
+  
+  # Pad the integer CIK with leading zeros to make it 10 characters long
+  padded_cik <- sprintf("%010d", as.numeric(matched_row$cik_str[1]))
+  
+  return(padded_cik)
+}
 
 #' Fetch Company Facts JSON from the SEC EDGAR API
 #'
